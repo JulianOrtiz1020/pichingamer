@@ -1,0 +1,498 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Neon Sweep</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #060b18;
+      --panel: #0e1a33;
+      --panel-2: #0c2340;
+      --accent: #74ffcc;
+      --accent-2: #6ab3ff;
+      --mine: #ff6b8b;
+      --text: #e8f1ff;
+      --muted: #9ab0d0;
+      --cell-size: 46px;
+      --cols: 8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 18%, rgba(106,179,255,0.25), transparent 32%),
+                  radial-gradient(circle at 80% 70%, rgba(116,255,204,0.22), transparent 28%),
+                  var(--bg);
+      font-family: 'Space Grotesk', 'Segoe UI', sans-serif;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    #game {
+      width: min(98vw, 540px);
+      height: 100vh;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    header {
+      background: linear-gradient(135deg, var(--panel), var(--panel-2));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .title {
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      font-size: 18px;
+      color: var(--accent);
+      text-shadow: 0 0 10px rgba(116,255,204,0.28);
+    }
+    .pill {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill:hover { border-color: rgba(255,255,255,0.2); }
+    .levels {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .level-btn {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 10px 6px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .level-btn::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent, rgba(255,255,255,0.12), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.35s ease;
+    }
+    .level-btn:hover::after { transform: translateX(100%); }
+    .level-btn.active {
+      color: var(--accent);
+      border-color: rgba(116,255,204,0.6);
+      box-shadow: 0 0 0 2px rgba(116,255,204,0.18);
+      background: rgba(116,255,204,0.06);
+    }
+    .stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .stats strong { color: var(--accent-2); }
+    #board {
+      flex: 1;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.05);
+      border-radius: 16px;
+      padding: 10px;
+      display: grid;
+      grid-template-columns: repeat(var(--cols), var(--cell-size));
+      grid-auto-rows: var(--cell-size);
+      justify-content: center;
+      gap: 6px;
+      overflow: auto;
+      touch-action: none;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03);
+      position: relative;
+    }
+    #board.win .cell.open { box-shadow: 0 0 12px rgba(116,255,204,0.25); }
+    #board.boom { animation: shake 0.32s ease-in-out; }
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      border-radius: 10px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.1);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, background 0.12s ease, border 0.12s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+    .cell.hidden:active { transform: translateY(1px) scale(0.98); }
+    .cell.press { transform: translateY(1px) scale(0.98); }
+    .cell.open {
+      background: rgba(255,255,255,0.05);
+      border-color: rgba(255,255,255,0.15);
+      cursor: default;
+    }
+    .cell.flag { color: var(--accent-2); box-shadow: 0 0 0 2px rgba(106,179,255,0.18) inset; }
+    .cell.mine { color: var(--mine); background: rgba(255,94,123,0.1); }
+    .cell.pop { animation: pop 0.16s ease; }
+    .status {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-weight: 700;
+      color: var(--accent);
+      text-align: center;
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pop { 0% { transform: scale(0.9); } 70% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    @keyframes pulse { 0%,100% { opacity: 0.9; } 50% { opacity: 1; } }
+    @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-3px); } 100% { transform: translateX(0); } }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <header>
+      <div class="top-row">
+        <div class="title">Neon Sweep</div>
+        <button id="reset" class="pill">Reiniciar</button>
+      </div>
+      <div class="levels" id="levels"></div>
+      <div class="stats">
+        <div><strong id="status">Listo</strong></div>
+        <div>Banderas: <strong id="flags">0</strong></div>
+        <div>Tiempo: <strong id="timer">00:00</strong></div>
+      </div>
+    </header>
+    <div id="board"></div>
+    <div class="status" id="hint">Toca para revelar · Mantén para bandera · Caritas intensas = más minas cerca</div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const flagsEl = document.getElementById('flags');
+    const timerEl = document.getElementById('timer');
+    const levelsEl = document.getElementById('levels');
+    const hintEl = document.getElementById('hint');
+    const resetBtn = document.getElementById('reset');
+
+    const levels = {
+      relax:   { name: 'Suave',   rows: 8,  cols: 6,  mines: 6 },
+      chill:   { name: 'Casual',  rows: 10, cols: 8,  mines: 10 },
+      classic: { name: 'Clasico', rows: 12, cols: 10, mines: 18 },
+      pro:     { name: 'Pro',     rows: 14, cols: 12, mines: 28 },
+      insane:  { name: 'Insano',  rows: 16, cols: 14, mines: 40 },
+    };
+
+    const adjEmojis = ['', '🙂', '😃', '😁', '🤩', '😎', '😈', '⚡', '👾'];
+    const mineEmoji = '💥';
+    const flagEmoji = '🚩';
+    const emptyMark = '·';
+
+    let currentLevel = 'classic';
+    let cells = [];
+    let rows = 0, cols = 0, mines = 0;
+    let firstReveal = true;
+    let opened = 0;
+    let flagsLeft = 0;
+    let timer = null;
+    let startTime = null;
+    let gameOver = false;
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function formatTime(ms) {
+      if (!ms) return '00:00';
+      const sec = Math.floor(ms / 1000);
+      return pad(Math.floor(sec / 60)) + ':' + pad(sec % 60);
+    }
+
+    function setupLevelButtons() {
+      levelsEl.innerHTML = '';
+      Object.entries(levels).forEach(([key, cfg]) => {
+        const btn = document.createElement('button');
+        btn.className = 'level-btn';
+        btn.textContent = cfg.name;
+        btn.onclick = () => init(key);
+        btn.dataset.key = key;
+        levelsEl.appendChild(btn);
+      });
+    }
+
+    function selectLevelButton(key) {
+      levelsEl.querySelectorAll('.level-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.key === key);
+      });
+    }
+
+    function setBoardSize() {
+      const headerH = 160; // rough header height for mobile
+      const viewH = window.innerHeight - headerH;
+      const viewW = boardEl.clientWidth;
+      const size = Math.min(
+        54,
+        Math.floor(viewW / cols) - 4,
+        Math.floor(viewH / rows) - 4
+      );
+      boardEl.style.setProperty('--cols', cols);
+      boardEl.style.setProperty('--cell-size', Math.max(size, 26) + 'px');
+    }
+
+    function neighbors(idx) {
+      const list = [];
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            list.push(nr * cols + nc);
+          }
+        }
+      }
+      return list;
+    }
+
+    function placeMines(safeIdx) {
+      const banned = new Set([safeIdx, ...neighbors(safeIdx)]);
+      let placed = 0;
+      while (placed < mines) {
+        const idx = Math.floor(Math.random() * cells.length);
+        if (banned.has(idx) || cells[idx].mine) continue;
+        cells[idx].mine = true;
+        placed++;
+      }
+      cells.forEach((cell, i) => {
+        if (cell.mine) return;
+        cell.adj = neighbors(i).filter(n => cells[n].mine).length;
+      });
+    }
+
+    function drawBoard() {
+      boardEl.innerHTML = '';
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell-size))`;
+      cells.forEach((cell, idx) => {
+        const div = document.createElement('div');
+        div.className = 'cell hidden';
+        div.dataset.idx = idx;
+        div.oncontextmenu = e => e.preventDefault();
+        let longPress = false;
+        let timerId = null;
+
+        const clearPress = () => {
+          if (timerId) clearTimeout(timerId);
+          div.classList.remove('press');
+          timerId = null;
+        };
+
+        div.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          longPress = false;
+          div.classList.add('press');
+          timerId = setTimeout(() => {
+            longPress = true;
+            toggleFlag(idx);
+          }, 280);
+        }, { passive: false });
+
+        div.addEventListener('pointerup', e => {
+          e.preventDefault();
+          clearPress();
+          if (longPress) return;
+          reveal(idx);
+        }, { passive: false });
+
+        div.addEventListener('pointerleave', clearPress);
+        boardEl.appendChild(div);
+      });
+    }
+
+    function startTimer() {
+      startTime = Date.now();
+      timer = setInterval(() => {
+        timerEl.textContent = formatTime(Date.now() - startTime);
+      }, 500);
+    }
+
+    function stopTimer() {
+      if (timer) clearInterval(timer);
+      timer = null;
+    }
+
+    function updateFlags(delta) {
+      flagsLeft += delta;
+      flagsEl.textContent = flagsLeft;
+    }
+
+    function toggleFlag(idx) {
+      if (gameOver) return;
+      const cell = cells[idx];
+      if (cell.open) return;
+      cell.flag = !cell.flag;
+      updateFlags(cell.flag ? -1 : 1);
+      paintCell(idx);
+    }
+
+    function reveal(idx) {
+      if (gameOver) return;
+      const cell = cells[idx];
+      if (cell.open || cell.flag) return;
+
+      if (firstReveal) {
+        placeMines(idx);
+        firstReveal = false;
+        startTimer();
+        statusEl.textContent = 'En juego 🚀';
+        hintEl.textContent = 'Mantén para bandera · evita las 💥';
+      }
+
+      if (cell.mine) {
+        cell.open = true;
+        paintCell(idx);
+        endGame(false);
+        return;
+      }
+
+      flood(idx);
+      paintBoard();
+      checkWin();
+    }
+
+    function flood(idx) {
+      const queue = [idx];
+      while (queue.length) {
+        const current = queue.pop();
+        const cell = cells[current];
+        if (cell.open || cell.flag) continue;
+        cell.open = true;
+        opened++;
+        if (cell.adj === 0) {
+          neighbors(current).forEach(n => {
+            if (!cells[n].open && !cells[n].mine) queue.push(n);
+          });
+        }
+      }
+    }
+
+    function paintCell(idx) {
+      const el = boardEl.children[idx];
+      const cell = cells[idx];
+      el.className = 'cell';
+      el.dataset.opened = cell.open ? '1' : '';
+      if (!cell.open) el.classList.add('hidden');
+      if (cell.open) el.classList.add('open');
+      el.textContent = '';
+
+      if (cell.flag && !cell.open) {
+        el.classList.add('flag');
+        el.textContent = flagEmoji;
+      }
+      if (cell.open && cell.mine) {
+        el.classList.add('mine');
+        el.textContent = mineEmoji;
+        el.classList.add('pop');
+        setTimeout(() => el.classList.remove('pop'), 200);
+      }
+      if (cell.open && !cell.mine) {
+        if (cell.adj === 0) {
+          el.style.color = 'rgba(232,241,255,0.35)';
+          el.textContent = emptyMark;
+        } else {
+          el.style.color = '#e8f1ff';
+          el.textContent = adjEmojis[cell.adj];
+        }
+        el.classList.add('pop');
+        setTimeout(() => el.classList.remove('pop'), 180);
+      }
+    }
+
+    function paintBoard() {
+      cells.forEach((_, i) => paintCell(i));
+    }
+
+    function endGame(won) {
+      gameOver = true;
+      stopTimer();
+      boardEl.classList.toggle('win', won);
+      boardEl.classList.toggle('boom', !won);
+      cells.forEach((cell, i) => {
+        if (cell.mine && !cell.open) {
+          const el = boardEl.children[i];
+          el.classList.remove('hidden');
+          el.classList.add('open','mine');
+          el.textContent = mineEmoji;
+        }
+      });
+      statusEl.textContent = won ? '¡Ganaste! ✨' : 'Boom 💥';
+      hintEl.textContent = won ? 'Perfecto, sube de nivel para más reto' : 'Reinicia y prueba otra ruta';
+    }
+
+    function checkWin() {
+      if (opened + mines === cells.length) {
+        endGame(true);
+      }
+    }
+
+    function init(levelKey = currentLevel) {
+      currentLevel = levelKey;
+      const cfg = levels[levelKey];
+      rows = cfg.rows;
+      cols = cfg.cols;
+      mines = cfg.mines;
+      firstReveal = true;
+      opened = 0;
+      flagsLeft = mines;
+      gameOver = false;
+      boardEl.classList.remove('win','boom');
+      stopTimer();
+      timerEl.textContent = '00:00';
+      statusEl.textContent = 'Listo';
+      hintEl.textContent = 'Toca para revelar · Mantén para bandera';
+
+      cells = Array.from({ length: rows * cols }, () => ({
+        mine: false, adj: 0, open: false, flag: false
+      }));
+
+      selectLevelButton(levelKey);
+      setBoardSize();
+      flagsEl.textContent = flagsLeft;
+      drawBoard();
+      paintBoard();
+    }
+
+    window.addEventListener('resize', () => setBoardSize());
+
+    resetBtn.onclick = () => init(currentLevel);
+
+    setupLevelButtons();
+    init('classic');
+  </script>
+</body>
+</html>
